@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NC Zoo Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lora:ital,wght@0,400;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #1a1a12;
+    --card-bg: #f6f1e7;
+    --accent: #d4753a;
+    --accent2: #3a8a6e;
+    --accent3: #c4a24e;
+    --text: #2c2a24;
+    --text-light: #7a7660;
+    --shadow: rgba(0,0,0,0.25);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    font-family:'Fredoka',sans-serif; background:var(--bg); color:var(--text);
+    min-height:100dvh; overflow-x:hidden; position:relative;
+  }
+  body::before {
+    content:''; position:fixed; inset:0;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(58,138,110,0.15) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(212,117,58,0.1) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, rgba(196,162,78,0.08) 0%, transparent 60%);
+    z-index:0;
+  }
+  #splash {
+    position:fixed; inset:0; z-index:100; background:var(--bg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    transition: opacity 0.6s, visibility 0.6s;
+  }
+  #splash.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+  .splash-emoji { font-size:4rem; animation:bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1) both; }
+  .splash-title { font-size:2rem; font-weight:700; color:var(--card-bg); margin:1rem 0 0.25rem; animation:fadeUp 0.6s 0.2s both; }
+  .splash-sub { font-family:'Lora',serif; font-style:italic; color:var(--text-light); font-size:1rem; animation:fadeUp 0.6s 0.35s both; }
+  .splash-btn {
+    margin-top:2.5rem; background:var(--accent); color:#fff; border:none; border-radius:50px;
+    padding:1rem 2.5rem; font-family:'Fredoka'; font-size:1.1rem; font-weight:600;
+    cursor:pointer; animation:fadeUp 0.6s 0.55s both;
+    box-shadow:0 4px 20px rgba(212,117,58,0.3); transition:transform 0.2s;
+  }
+  .splash-btn:active { transform:scale(0.95); }
+  #modeSelect {
+    position:fixed; inset:0; z-index:90; background:var(--bg);
+    display:none; flex-direction:column; align-items:center; justify-content:center; padding:2rem;
+    overflow-y:auto;
+  }
+  #modeSelect.show { display:flex; }
+  #modeSelect.hidden { opacity:0; visibility:hidden; pointer-events:none; transition:opacity 0.5s, visibility 0.5s; }
+  .mode-title { color:var(--card-bg); font-size:1.5rem; font-weight:700; margin-bottom:0.5rem; }
+  .mode-sub { color:var(--text-light); font-family:'Lora',serif; font-style:italic; margin-bottom:2rem; font-size:0.95rem; text-align:center; }
+  .mode-card {
+    width:100%; max-width:320px; background:var(--card-bg); border-radius:20px;
+    padding:1.5rem; margin-bottom:1rem; cursor:pointer;
+    transition:transform 0.2s; box-shadow:0 4px 15px var(--shadow);
+  }
+  .mode-card:active { transform:scale(0.97); }
+  .mode-card-emoji { font-size:2rem; }
+  .mode-card-name { font-size:1.15rem; font-weight:600; margin:0.5rem 0 0.25rem; }
+  .mode-card-desc { font-size:0.85rem; color:var(--text-light); line-height:1.4; }
+  #app { display:none; flex-direction:column; min-height:100dvh; position:relative; z-index:1; }
+  #app.show { display:flex; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.25rem 0.5rem; }
+  .topbar-back {
+    background:rgba(246,241,231,0.1); border:none; color:var(--card-bg); font-size:1.3rem;
+    width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .topbar-counter { color:var(--text-light); font-size:0.85rem; font-weight:500; }
+  .topbar-mode {
+    background:rgba(246,241,231,0.08); border:1px solid rgba(246,241,231,0.12);
+    color:var(--card-bg); font-family:'Fredoka'; font-size:0.75rem; font-weight:500;
+    padding:0.4rem 0.8rem; border-radius:20px;
+  }
+  .card-area { flex:1; display:flex; align-items:center; justify-content:center; padding:1rem 1.25rem; position:relative; }
+  .fact-card {
+    width:100%; max-width:380px; background:var(--card-bg); border-radius:24px;
+    padding:2rem 1.75rem; box-shadow:0 8px 40px var(--shadow), 0 2px 8px rgba(0,0,0,0.1);
+    position:relative; overflow:hidden;
+    animation:cardIn 0.45s cubic-bezier(0.34,1.56,0.64,1) both;
+    min-height:280px; display:flex; flex-direction:column;
+  }
+  .card-accent { position:absolute; top:0; left:0; right:0; height:5px; }
+  .card-animal-emoji { font-size:3rem; margin-bottom:0.4rem; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.1)); }
+  .card-animal-name { font-size:1.35rem; font-weight:700; margin-bottom:0.1rem; }
+  .card-latin { font-family:'Lora',serif; font-style:italic; color:var(--text-light); font-size:0.82rem; margin-bottom:0.9rem; }
+  .card-fact { font-size:0.98rem; line-height:1.6; color:var(--text); flex:1; }
+  .card-fact strong { color:var(--accent); }
+  .card-tag {
+    display:inline-block; margin-top:1rem; font-size:0.68rem; font-weight:600;
+    text-transform:uppercase; letter-spacing:0.08em; padding:0.3rem 0.7rem; border-radius:20px; opacity:0.85;
+  }
+  .card-num { position:absolute; top:1.1rem; right:1.4rem; font-size:0.7rem; color:var(--text-light); font-weight:500; }
+  .quiz-options { display:flex; flex-direction:column; gap:0.55rem; margin-top:0.6rem; }
+  .quiz-option {
+    background:rgba(0,0,0,0.04); border:2px solid rgba(0,0,0,0.08); border-radius:14px;
+    padding:0.8rem 0.9rem; font-family:'Fredoka'; font-size:0.9rem; cursor:pointer;
+    transition:all 0.3s; text-align:left; color:var(--text);
+  }
+  .quiz-option:active { transform:scale(0.98); }
+  .quiz-option.correct { background:rgba(58,138,110,0.12); border-color:var(--accent2); color:var(--accent2); }
+  .quiz-option.wrong { background:rgba(200,60,60,0.08); border-color:#c83c3c; color:#c83c3c; }
+  .quiz-reveal { margin-top:0.6rem; font-size:0.85rem; color:var(--text-light); line-height:1.5; animation:fadeUp 0.3s both; }
+  .rf-statement { font-size:1.1rem; line-height:1.6; margin:0.6rem 0; flex:1; display:flex; align-items:center; }
+  .rf-buttons { display:flex; gap:0.75rem; margin-top:0.4rem; }
+  .rf-btn {
+    flex:1; padding:0.9rem; border:2px solid rgba(0,0,0,0.08); border-radius:14px;
+    font-family:'Fredoka'; font-size:1.05rem; font-weight:600; cursor:pointer;
+    transition:all 0.3s; background:rgba(0,0,0,0.03);
+  }
+  .rf-btn:active { transform:scale(0.95); }
+  .rf-btn.picked-right { background:rgba(58,138,110,0.15); border-color:var(--accent2); color:var(--accent2); }
+  .rf-btn.correct { background:rgba(58,138,110,0.08); border-color:var(--accent2); color:var(--accent2); }
+  .rf-btn.picked-wrong { background:rgba(200,60,60,0.08); border-color:#c83c3c; color:#c83c3c; }
+  .score-bar { display:flex; align-items:center; gap:3px; padding:0.35rem 1.25rem; justify-content:center; flex-wrap:wrap; }
+  .score-dot { width:8px; height:8px; border-radius:50%; background:rgba(246,241,231,0.15); transition:background 0.3s; }
+  .score-dot.correct { background:var(--accent2); }
+  .score-dot.wrong { background:#c83c3c; }
+  .bottom-nav { padding:0.75rem 1.25rem 1.5rem; display:flex; gap:0.75rem; }
+  .nav-btn {
+    flex:1; border:none; border-radius:16px; padding:0.9rem;
+    font-family:'Fredoka'; font-size:1rem; font-weight:600; cursor:pointer;
+    transition:transform 0.15s; display:flex; align-items:center; justify-content:center; gap:0.4rem;
+  }
+  .nav-btn:active { transform:scale(0.95); }
+  .nav-btn.primary { background:var(--accent); color:#fff; box-shadow:0 4px 20px rgba(212,117,58,0.25); }
+  .nav-btn.secondary { background:rgba(246,241,231,0.08); color:var(--card-bg); border:1px solid rgba(246,241,231,0.1); }
+  .swipe-hint { text-align:center; color:rgba(246,241,231,0.25); font-size:0.72rem; padding-bottom:0.2rem; }
+  #results {
+    display:none; flex-direction:column; align-items:center; justify-content:center;
+    min-height:100dvh; padding:2rem; position:relative; z-index:1;
+  }
+  #results.show { display:flex; }
+  .results-emoji { font-size:4rem; animation:bounceIn 0.6s cubic-bezier(0.34,1.56,0.64,1) both; }
+  .results-title { color:var(--card-bg); font-size:1.8rem; font-weight:700; margin:1rem 0 0.5rem; animation:fadeUp 0.5s 0.2s both; }
+  .results-score { color:var(--accent3); font-size:3rem; font-weight:700; animation:fadeUp 0.5s 0.3s both; }
+  .results-sub { color:var(--text-light); font-family:'Lora',serif; font-style:italic; margin:0.5rem 0 2rem; animation:fadeUp 0.5s 0.4s both; text-align:center; }
+  .results-btn {
+    background:var(--accent2); color:#fff; border:none; border-radius:50px;
+    padding:1rem 2.5rem; font-family:'Fredoka'; font-size:1.1rem; font-weight:600;
+    cursor:pointer; animation:fadeUp 0.5s 0.55s both; margin-bottom:0.75rem;
+    box-shadow:0 4px 20px rgba(58,138,110,0.3);
+  }
+  .results-btn.sec { background:transparent; color:var(--card-bg); box-shadow:none; border:1px solid rgba(246,241,231,0.2); font-size:0.95rem; padding:0.8rem 2rem; }
+  @keyframes bounceIn { 0%{transform:scale(0);opacity:0} 100%{transform:scale(1);opacity:1} }
+  @keyframes fadeUp { 0%{transform:translateY(16px);opacity:0} 100%{transform:translateY(0);opacity:1} }
+  @keyframes cardIn { 0%{transform:scale(0.92) translateY(20px);opacity:0} 100%{transform:scale(1) translateY(0);opacity:1} }
+</style>
+</head>
+<body>
+<div id="splash">
+  <div class="splash-emoji">🦁</div>
+  <div class="splash-title">NC Zoo Explorer</div>
+  <div class="splash-sub">Fun facts for the road</div>
+  <button class="splash-btn" onclick="showModes()">Let's Go →</button>
+</div>
+<div id="modeSelect">
+  <div class="mode-title">Pick Your Adventure</div>
+  <div class="mode-sub">All about animals you'll see at the NC Zoo today!</div>
+  <div class="mode-card" onclick="startMode('browse')">
+    <div class="mode-card-emoji">🃏</div>
+    <div class="mode-card-name">Fact Cards</div>
+    <div class="mode-card-desc">100+ wild facts, shuffled fresh every time. Read them out loud on the drive!</div>
+  </div>
+  <div class="mode-card" onclick="startMode('quiz')">
+    <div class="mode-card-emoji">🧠</div>
+    <div class="mode-card-name">Two Truths & a Lie</div>
+    <div class="mode-card-desc">20 rounds — three statements, one fake. Spot the lie together!</div>
+  </div>
+  <div class="mode-card" onclick="startMode('rapid')">
+    <div class="mode-card-emoji">⚡</div>
+    <div class="mode-card-name">Rapid Fire True / False</div>
+    <div class="mode-card-desc">30 quick-fire statements — real or made up? Test your instincts!</div>
+  </div>
+</div>
+<div id="app">
+  <div class="topbar">
+    <button class="topbar-back" onclick="goBack()">←</button>
+    <span class="topbar-counter" id="counter"></span>
+    <span class="topbar-mode" id="modeLabel"></span>
+  </div>
+  <div id="scoreBar" class="score-bar"></div>
+  <div class="card-area"><div class="fact-card" id="card"></div></div>
+  <div class="swipe-hint" id="swipeHint"></div>
+  <div class="bottom-nav" id="bottomNav"></div>
+</div>
+<div id="results">
+  <div class="results-emoji" id="resultsEmoji"></div>
+  <div class="results-title" id="resultsTitle">Quiz Complete!</div>
+  <div class="results-score" id="resultsScore"></div>
+  <div class="results-sub" id="resultsSub"></div>
+  <button class="results-btn" onclick="goBack()">Play Again</button>
+  <button class="results-btn sec" onclick="goBack()">Try Another Mode</button>
+</div>
+<script>
+const A=[
+{name:"African Elephant",latin:"Loxodonta africana",emoji:"🐘",color:"#7a7660",tag:"Africa · Watani Grasslands",
+facts:[
+"Elephants can <strong>recognize themselves in mirrors</strong> — only a handful of species can, including dolphins, magpies, and great apes.",
+"They \"hear\" through their feet using nerve endings called <strong>Pacinian corpuscles</strong> that detect seismic vibrations from miles away.",
+"An elephant's brain weighs about <strong>11 pounds</strong> — the largest of any land animal — and they remember locations and individuals for decades.",
+"Elephants are one of the only animals known to <strong>mourn their dead</strong>, returning to bones of family members and gently touching them with their trunks.",
+"They drink up to <strong>50 gallons of water a day</strong> and their trunks can hold about 2.5 gallons at a time.",
+"Elephants communicate using <strong>infrasound</strong> — frequencies too low for humans to hear — across distances of several miles.",
+"An elephant's skin is up to <strong>1 inch thick</strong> but so sensitive it can feel a fly landing on it.",
+"Baby elephants <strong>suck their trunks</strong> for comfort, just like human babies suck their thumbs."
+],quizzes:[
+{s:["Elephants can recognize themselves in a mirror.","Elephants are the only land mammals that can't jump.","Elephants can smell water from 50 miles away."],l:2,e:"They detect water from about 3–12 miles — 50 is way too far!"},
+{s:["Elephants mourn their dead and revisit bones of family members.","Baby elephants suck their trunks like human thumb-sucking.","Elephants can run up to 40 mph in short bursts."],l:2,e:"Elephants max out at about 15 mph. Powerful, not fast!"},
+{s:["An elephant's trunk has over 40,000 muscles.","Elephants can't digest more than half of what they eat.","Elephants sleep standing on only two legs to stay alert."],l:2,e:"They sleep lying down or on all four legs, often just 2–4 hours a night."}
+]},
+{name:"Western Lowland Gorilla",latin:"Gorilla gorilla gorilla",emoji:"🦍",color:"#5a6b5a",tag:"Africa · Forest Glade",
+facts:[
+"Every gorilla has a <strong>unique nose print</strong>, like human fingerprints. Researchers use them for identification.",
+"A silverback can eat up to <strong>40 pounds of vegetation</strong> per day — stems, bamboo shoots, and wild celery.",
+"Their scientific name is <strong><em>Gorilla gorilla gorilla</em></strong> — the most repetitive name in biology.",
+"Gorillas <strong>build a fresh sleeping nest</strong> every single night from leaves and branches.",
+"Silverbacks can be <strong>10 times stronger</strong> than an average human, but they're almost entirely herbivorous.",
+"Gorillas share about <strong>98.3% of their DNA</strong> with humans — they can catch human colds.",
+"Gorillas <strong>laugh when tickled</strong> — play-panting that's strikingly similar to human laughter.",
+"They get almost all their <strong>water from vegetation</strong> and rarely drink directly."
+],quizzes:[
+{s:["Every gorilla has a unique nose print.","Gorillas build a fresh sleeping nest every night.","Gorillas can bench press roughly 10x their body weight."],l:2,e:"They're incredibly strong but 'bench pressing' is a myth — gorillas don't lift weights."},
+{s:["Gorillas can catch human colds.","Gorillas use sticks to test water depth.","Gorillas migrate thousands of miles seasonally for food."],l:2,e:"Gorillas have small home ranges of a few square miles. They don't migrate."},
+{s:["Gorilla babies cling to their mothers for 5 months.","Gorillas laugh when they're tickled.","Adult gorillas need to drink gallons of water daily."],l:2,e:"They get almost all water from vegetation and rarely drink directly."}
+]},
+{name:"Giraffe",latin:"Giraffa camelopardalis",emoji:"🦒",color:"#c4a24e",tag:"Africa · Watani Grasslands",
+facts:[
+"Their tongues are about <strong>18 inches long</strong> and dark purple-black to protect against sunburn while stripping thorny acacia branches.",
+"Giraffes only need about <strong>30 minutes of sleep per day</strong>, usually in short 5-minute naps.",
+"A giraffe's heart weighs about <strong>25 pounds</strong> and is 2 feet long to pump blood up that enormous neck.",
+"Their spots are like fingerprints — <strong>no two giraffes</strong> have the same pattern.",
+"Baby giraffes <strong>drop 6 feet</strong> to the ground at birth and can walk within an hour.",
+"Giraffes only need to <strong>drink every few days</strong> — they get most moisture from plants.",
+"When giraffes fight, they swing their necks like flails in a behavior called <strong>\"necking\"</strong>.",
+"Giraffes <strong>hum to each other at night</strong> — a discovery scientists only made in 2015."
+],quizzes:[
+{s:["A giraffe's tongue is dark purple to prevent sunburn.","Giraffes sleep about 30 minutes per day.","Baby giraffes can't walk for the first 48 hours."],l:2,e:"Babies can stand within an hour — in the wild, speed is survival!"},
+{s:["No two giraffes have the same spot pattern.","Giraffes fight by swinging their necks.","Giraffes have more neck vertebrae than any other mammal."],l:2,e:"They have exactly 7 neck vertebrae — same as humans! Just much longer."},
+{s:["A giraffe's heart weighs about 25 pounds.","Giraffes can go days without drinking.","Giraffes are completely silent with no vocal cords."],l:2,e:"They do have vocal cords! They hum, grunt, and snort — especially at night."}
+]},
+{name:"Polar Bear",latin:"Ursus maritimus",emoji:"🐻‍❄️",color:"#7eaab8",tag:"North America · Rocky Coast",
+facts:[
+"Their fur is <strong>transparent and hollow</strong>, scattering light to appear white. Their skin is jet black.",
+"Polar bears are <strong>nearly invisible on infrared cameras</strong> — almost no body heat escapes their insulation.",
+"They can swim <strong>over 60 miles</strong> without resting, using massive front paws as paddles.",
+"Their smell is so keen they detect a seal <strong>nearly a mile away</strong> and under 3 feet of snow.",
+"Polar bears are the only bear classified as a <strong>marine mammal</strong>.",
+"Their liver has so much <strong>vitamin A</strong> that eating it would be toxic to humans.",
+"Polar bear paws are up to <strong>12 inches across</strong>, acting like natural snowshoes.",
+"Cubs are born in winter dens, weighing only about <strong>1 pound</strong> — smaller than most human newborns."
+],quizzes:[
+{s:["Polar bear fur is transparent, not white.","They're nearly invisible on infrared cameras.","Polar bears only eat meat and never consume vegetation."],l:2,e:"They eat berries, seaweed, and kelp when hunting is scarce."},
+{s:["Polar bears are classified as marine mammals.","They can smell a seal from nearly a mile away.","Polar bears hibernate 5–6 months every winter like grizzlies."],l:2,e:"Only pregnant females den up. Males stay active all winter."},
+{s:["Polar bear paws can be 12 inches across.","Their liver is dangerously high in vitamin A.","Polar bears are confirmed left-handed."],l:2,e:"Popular myth! Studies haven't found a consistent paw preference."}
+]},
+{name:"Lion",latin:"Panthera leo",emoji:"🦁",color:"#d4753a",tag:"Africa",
+facts:[
+"A lion's roar can be heard from <strong>5 miles away</strong> — the loudest of any big cat.",
+"Lions sleep up to <strong>20 hours a day</strong>. Males leave most hunting to the females.",
+"A lion's heels <strong>never touch the ground</strong> — they walk on their toes, aiding sprints.",
+"Males with <strong>darker manes</strong> are healthier and more attractive to females.",
+"Lions are the only cats that <strong>live in social groups</strong> called prides.",
+"They can sprint up to <strong>50 mph</strong> in short bursts but overheat quickly.",
+"Cubs are born with <strong>rosette spots</strong> that fade as they age, hinting at a shared ancestor with leopards."
+],quizzes:[
+{s:["A lion's roar can be heard from 5 miles away.","Females do the majority of the hunting.","Lions' manes grow darker as they weaken with age."],l:2,e:"Opposite — darker manes signal a stronger, healthier male."},
+{s:["Lions can sprint up to 50 mph.","Lion cubs are born with spots that fade.","Lions purr loudly just like house cats."],l:2,e:"Lions can't purr! Purring and roaring require different throat structures — no cat does both."},
+{s:["Lions are the only cats that live in social groups.","A male's mane protects its neck during fights.","Lions have the strongest bite of all big cats."],l:2,e:"Jaguars have the strongest bite relative to size. Tigers beat lions in absolute bite force too."}
+]},
+{name:"Chimpanzee",latin:"Pan troglodytes",emoji:"🐒",color:"#8b6f47",tag:"Africa · Kibale Forest",
+facts:[
+"Chimps share about <strong>98.7% of their DNA</strong> with humans — our closest living relatives.",
+"They <strong>use medicinal plants</strong> when sick, swallowing rough leaves to flush intestinal parasites.",
+"Chimpanzees <strong>laugh when tickled</strong> — breathy panting that sounds like human giggling.",
+"They make and use <strong>tools</strong> — sharpened sticks for hunting, rocks for nuts, leaf sponges for water.",
+"They can learn <strong>sign language</strong> and use hundreds of symbols to communicate.",
+"Chimps engage in <strong>warfare</strong> — organized raids on neighboring groups lasting years.",
+"They've been observed <strong>teaching their young</strong> tool use — rare cultural transmission in animals.",
+"Chimps are <strong>omnivores</strong> that cooperatively hunt smaller monkeys for meat."
+],quizzes:[
+{s:["Chimps share 98.7% of DNA with humans.","They use medicinal plants when sick.","Chimps can learn to speak up to 30 human words vocally."],l:2,e:"Their vocal anatomy can't produce human speech — they use signs and symbols instead."},
+{s:["Chimps make tools for hunting and gathering.","They wage organized warfare on rival groups.","Chimpanzees are strictly herbivorous."],l:2,e:"Chimps are omnivores — they hunt smaller monkeys for meat, sometimes cooperatively."},
+{s:["Chimps laugh when tickled.","Chimps teach their young to use tools.","Chimpanzees can swim naturally and enjoy deep water."],l:2,e:"Chimps avoid deep water and can't swim — they can drown in surprisingly shallow water."}
+]},
+{name:"Red Wolf",latin:"Canis rufus",emoji:"🐺",color:"#b85c3a",tag:"North America · NC Star ⭐",
+facts:[
+"Red wolves are <strong>one of the most endangered canids on Earth</strong> — fewer than 20 remain in the wild, all in eastern NC.",
+"The NC Zoo is part of the <strong>Species Survival Plan</strong> to save red wolves from extinction.",
+"They're mostly <strong>brown and tan</strong>, with just a reddish tint behind their ears and legs.",
+"They're <strong>smaller than gray wolves</strong> but bigger than coyotes — about 45–80 pounds.",
+"Red wolves are <strong>extremely shy</strong> around humans and nearly went extinct from coyote competition.",
+"The <strong>Alligator River refuge</strong> in eastern NC is the only place in the world they roam free.",
+"Pups are <strong>born deaf and blind</strong> and both parents guard the den."
+],quizzes:[
+{s:["Eastern NC is the only place wild red wolves exist.","Red wolves are a subspecies of the gray wolf.","The NC Zoo participates in red wolf conservation."],l:1,e:"Red wolves are their own distinct species (Canis rufus) — the taxonomy has been fiercely debated."},
+{s:["Fewer than 20 red wolves remain in the wild.","Red wolves weigh between 45 and 80 pounds.","Red wolves are aggressive toward humans."],l:2,e:"They're famously shy and avoid people at all costs."},
+{s:["Red wolf pups are born deaf and blind.","Red wolves are smaller than gray wolves.","Red wolves hunt exclusively in packs of 10 or more."],l:2,e:"They live in small family groups of 5–8 and often hunt in pairs or alone."}
+]},
+{name:"Komodo Dragon",latin:"Varanus komodoensis",emoji:"🦎",color:"#6b7a3a",tag:"New Asia Region · 2026",
+facts:[
+"Females can <strong>reproduce without a male</strong> through parthenogenesis — virgin birth.",
+"Their bite delivers <strong>venom</strong> that drops blood pressure and prevents clotting.",
+"They've been clocked at <strong>13 mph</strong> — fast enough to surprise most humans.",
+"They eat up to <strong>80% of their body weight</strong> in one meal, then fast for weeks.",
+"Young Komodos <strong>live in trees</strong> to avoid being eaten by cannibalistic adults.",
+"Their <strong>forked tongue</strong> detects carrion from up to 6 miles away.",
+"They have <strong>chain-mail armor</strong> — tiny bones called osteoderms embedded in their skin."
+],quizzes:[
+{s:["Females reproduce without males through parthenogenesis.","Komodo bites are venomous.","Komodo dragons are warm-blooded, unlike most reptiles."],l:2,e:"They're cold-blooded like all reptiles — they bask in the sun to regulate temperature."},
+{s:["Young Komodos live in trees to avoid cannibalistic adults.","They can eat 80% of their body weight in one meal.","Komodo dragons have excellent night vision and hunt nocturnally."],l:2,e:"They're diurnal — active during the day — with poor night vision."},
+{s:["Komodos have bone armor in their skin.","Their forked tongue detects prey from miles away.","Komodo dragons can regenerate their tails like smaller lizards."],l:2,e:"Unlike many lizards, Komodos cannot regenerate lost body parts."}
+]},
+{name:"Southern White Rhino",latin:"Ceratotherium simum",emoji:"🦏",color:"#8a8378",tag:"Africa · Watani Grasslands",
+facts:[
+"\"White\" rhinos aren't white — the name comes from Dutch <strong>\"wijd\"</strong> (wide), describing their broad lips.",
+"Their horn is made of <strong>keratin</strong> — the same protein in your fingernails.",
+"Despite weighing <strong>5,000 pounds</strong>, they sprint at 30 mph.",
+"They have <strong>terrible eyesight</strong> but exceptional hearing and smell.",
+"They love <strong>mud baths</strong> to protect their skin from sunburn and parasites.",
+"Rhinos have existed for about <strong>50 million years</strong> — they once roamed every continent except Antarctica and Australia."
+],quizzes:[
+{s:["'White' rhino comes from Dutch for 'wide.'","Rhino horns are keratin, like fingernails.","Rhinos are closely related to elephants."],l:2,e:"Rhinos' closest relatives are horses and tapirs, not elephants!"},
+{s:["Rhinos sprint at 30 mph despite 5,000 pounds.","They have poor eyesight but great hearing.","Rhinos are solitary and never gather in groups."],l:2,e:"White rhinos are semi-social and graze in groups called crashes!"}
+]},
+{name:"Hamadryas Baboon",latin:"Papio hamadryas",emoji:"🐵",color:"#a0876a",tag:"Africa",
+facts:[
+"Ancient Egyptians considered them <strong>sacred</strong> — associated with Thoth, god of wisdom.",
+"Males have dramatic <strong>silver-white manes</strong> that double their apparent size.",
+"They live in one of the most <strong>complex social structures</strong> in the animal kingdom — clans, bands, and troops.",
+"Baboons can <strong>count small quantities</strong> and show numerical understanding in studies.",
+"They're <strong>opportunistic omnivores</strong> — eating grass, roots, insects, eggs, and small vertebrates."
+],quizzes:[
+{s:["Ancient Egyptians considered hamadryas baboons sacred.","Males have striking silver-white manes.","Hamadryas baboons are native to South America."],l:2,e:"They're from the Horn of Africa and Arabian Peninsula — not South America!"},
+{s:["Baboons can count small quantities.","They live in complex multi-level social groups.","Baboons are strict herbivores."],l:2,e:"They're opportunistic omnivores — they'll eat just about anything."}
+]},
+{name:"American Alligator",latin:"Alligator mississippiensis",emoji:"🐊",color:"#4a6b4a",tag:"North America · Cypress Swamp",
+facts:[
+"Alligators have survived virtually unchanged for <strong>37 million years</strong> — they outlived the dinosaurs.",
+"Baby sex is determined by <strong>nest temperature</strong>, not chromosomes — warmer = males.",
+"Bite force is about <strong>2,125 PSI</strong>, but their jaw-opening muscles are so weak you could hold their mouth shut.",
+"They're <strong>ecosystem engineers</strong> — \"gator holes\" become critical water sources during droughts.",
+"Mothers <strong>gently carry hatchlings</strong> to water in their enormous jaws.",
+"They go through <strong>3,000 teeth</strong> in a lifetime — replacements always growing in.",
+"In freezing water, they stick their <strong>snouts above ice</strong> and enter torpor to survive."
+],quizzes:[
+{s:["Baby alligator sex depends on nest temperature.","You could hold a gator's mouth shut with bare hands.","Alligators can live in saltwater indefinitely like crocodiles."],l:2,e:"Alligators prefer freshwater. Crocs have salt glands — gators don't."},
+{s:["Alligators have existed for 37 million years.","They go through 3,000 teeth in a lifetime.","Alligators can't survive freezing temperatures."],l:2,e:"They survive by sticking snouts above ice and entering torpor!"}
+]},
+{name:"American Bison",latin:"Bison bison",emoji:"🦬",color:"#6b5b3e",tag:"North America · Prairie",
+facts:[
+"Bison are the <strong>largest land animals</strong> in North America — bulls weigh up to 2,000 pounds.",
+"They run at <strong>35 mph</strong>, jump 6 feet vertically, and pivot quickly despite their size.",
+"Population crashed from <strong>60 million to about 500</strong> in the 1800s due to mass hunting.",
+"They <strong>face into blizzards</strong> — their massive heads push through storms that would trap cattle.",
+"Baby bison are called <strong>\"red dogs\"</strong> for their reddish-orange fur.",
+"Bison have been <strong>reintroduced to tribal lands</strong> across the Great Plains for cultural restoration."
+],quizzes:[
+{s:["Bison can run 35 mph and jump 6 feet.","Bison face into blizzards instead of turning away.","Bison are genetically identical to domestic cattle."],l:2,e:"They're different species. They can interbreed ('beefalo'), but they're genetically distinct."},
+{s:["Populations crashed from 60 million to about 500.","Baby bison are called 'red dogs.'","Bison are native to Africa and were introduced to North America."],l:2,e:"Bison are deeply native to North America — ancestors crossed the Bering land bridge from Asia."}
+]},
+{name:"Black Bear",latin:"Ursus americanus",emoji:"🐻",color:"#3a3a3a",tag:"North America",
+facts:[
+"They're not always black — they can be <strong>brown, cinnamon, blond, or even white</strong>.",
+"They smell food from <strong>over a mile away</strong> — about 7x better than a bloodhound.",
+"They <strong>climb trees</strong> at shocking speed — up to 100 feet in 30 seconds.",
+"During hibernation, they don't eat, drink, or defecate for <strong>up to 7 months</strong>.",
+"Mothers <strong>give birth during hibernation</strong> — cubs are born squirrel-sized in the den.",
+"They're the <strong>most common bear</strong> in North America — about 800,000 exist."
+],quizzes:[
+{s:["Black bears can be brown, blond, or white.","Mothers give birth while hibernating.","Black bears are highly aggressive and attack frequently."],l:2,e:"They're generally shy — they'd rather run than fight."},
+{s:["Black bears smell better than bloodhounds.","They climb 100 feet in 30 seconds.","Black bears are the largest bear in North America."],l:2,e:"Grizzlies and Kodiak bears are significantly larger."}
+]},
+{name:"Red-Ruffed Lemur",latin:"Varecia rubra",emoji:"🐵",color:"#c44e4e",tag:"Africa (Madagascar)",
+facts:[
+"They're one of the <strong>loudest primates</strong> — calls carry over half a mile through forest.",
+"They're the <strong>world's largest pollinators</strong> — nectar-drinking coats their faces in pollen.",
+"Lemurs exist wild in only <strong>one place on Earth</strong>: Madagascar.",
+"Mothers <strong>build nests</strong> for babies and carry infants in their mouths.",
+"They <strong>sunbathe</strong> sitting upright with arms spread, facing the morning sun.",
+"Lemur groups are <strong>female-dominated</strong> — the matriarch leads, which is rare among primates."
+],quizzes:[
+{s:["Lemurs only exist wild in Madagascar.","Red-ruffed lemurs are the world's largest pollinators.","Red-ruffed lemurs are closely related to monkeys."],l:2,e:"They split from the monkey/ape lineage 60 million years ago — a much more ancient branch."},
+{s:["Lemur mothers build nests for their babies.","They sunbathe with outstretched arms.","Lemur groups are led by the oldest male."],l:2,e:"Lemur groups are actually female-dominated — the matriarch leads."}
+]},
+{name:"Cougar",latin:"Puma concolor",emoji:"🐆",color:"#b89a6a",tag:"North America",
+facts:[
+"Cougars hold the record for most common names — <strong>over 40</strong>, including puma, mountain lion, and panther.",
+"They <strong>leap 40 feet horizontally</strong> and 15 feet straight up from a standstill.",
+"Despite their size, they <strong>can't roar</strong> — they purr, hiss, chirp, and scream.",
+"They have the <strong>largest range</strong> of any wild land mammal in the Americas.",
+"They're <strong>ambush predators</strong> taking down prey 5–7 times their own weight."
+],quizzes:[
+{s:["Cougars have over 40 different common names.","They can leap 40 feet horizontally.","Cougars roar louder than any other American big cat."],l:2,e:"Cougars can't roar — they lack the specialized larynx lions and tigers have."},
+{s:["Cougars range from Canada to South America.","They can purr like a house cat.","Cougars live and hunt in large social packs."],l:2,e:"Cougars are solitary — they live and hunt alone."}
+]},
+{name:"Harbor Seal",latin:"Phoca vitulina",emoji:"🦭",color:"#6a8ba0",tag:"North America · Rocky Coast",
+facts:[
+"They can <strong>sleep underwater</strong>, surfacing to breathe without waking — called \"bottling.\"",
+"They hold their breath for <strong>up to 30 minutes</strong> and dive past 1,500 feet.",
+"Their whiskers detect <strong>fish trails</strong> left minutes earlier by reading water vibrations.",
+"Pups can <strong>swim within hours</strong> of birth but often ride mom's back to save energy.",
+"Their <strong>blubber</strong> insulates and streamlines their body for efficient swimming."
+],quizzes:[
+{s:["Seals sleep underwater, surfacing without waking.","Their whiskers detect leftover fish trails.","Seals sing complex songs like whales."],l:2,e:"Seals vocalize but don't produce complex songs — mostly grunts and growls."},
+{s:["Seals hold their breath for 30 minutes.","Pups swim within hours of birth.","Seals are more closely related to dogs than any marine animal."],l:2,e:"While both are carnivorans, seals are pinnipeds — their own distinct group."}
+]},
+{name:"Zebra",latin:"Equus quagga",emoji:"🦓",color:"#4a4a4a",tag:"Africa · Watani Grasslands",
+facts:[
+"Every zebra has a <strong>unique stripe pattern</strong>, like a fingerprint.",
+"Stripes may exist to <strong>confuse biting flies</strong> — disrupting their landing ability.",
+"Zebras are <strong>black with white stripes</strong> — their skin is black underneath.",
+"A group of zebras is called a <strong>dazzle</strong>.",
+"Babies can <strong>run within an hour</strong> of birth and keep up with the herd within a day.",
+"Zebras have never been <strong>successfully domesticated</strong> — they're too unpredictable and aggressive."
+],quizzes:[
+{s:["Every zebra's stripe pattern is unique.","Zebras are black with white stripes.","Zebras are a domesticated horse subspecies that went feral."],l:2,e:"Zebras were never domesticated — they're wild animals that resisted all attempts."},
+{s:["A group of zebras is called a dazzle.","Stripes may confuse biting flies.","Zebras can interbreed with horses and offspring are always fertile."],l:2,e:"Zorses exist but are usually sterile — 'always fertile' is the lie."}
+]},
+{name:"Red Panda",latin:"Ailurus fulgens",emoji:"🐾",color:"#c4623a",tag:"New Asia Region · 2026",
+facts:[
+"Red pandas are <strong>not related to giant pandas</strong> — they're in their own family with no close relatives.",
+"They were named <strong>\"panda\" first</strong> — 50 years before the giant panda was described.",
+"They have a modified wrist bone as a <strong>\"false thumb\"</strong> for gripping bamboo.",
+"They spend up to <strong>13 hours a day eating</strong> because bamboo is so low in nutrients.",
+"They wrap their <strong>fluffy tails</strong> around themselves like blankets in cold weather."
+],quizzes:[
+{s:["Red pandas were named 'panda' first.","They have a false thumb for bamboo.","Red pandas are a smaller subspecies of giant pandas."],l:2,e:"Not related at all! They're in their own unique family."},
+{s:["They wrap tails around themselves for warmth.","They spend 13 hours a day eating.","Red pandas hunt fish in mountain streams."],l:2,e:"They're arboreal bamboo eaters — they don't hunt fish."}
+]},
+{name:"Tiger",latin:"Panthera tigris",emoji:"🐅",color:"#d49030",tag:"New Asia Region · 2026",
+facts:[
+"Every tiger has <strong>unique stripes</strong> — and the pattern is on their skin too, not just fur.",
+"Tigers are the <strong>largest wild cat</strong> — Siberian males can exceed 660 pounds.",
+"Unlike most cats, tigers <strong>love water</strong> and are powerful swimmers.",
+"A tiger's roar can <strong>temporarily paralyze</strong> prey with its low-frequency sound.",
+"Tiger urine reportedly smells like <strong>buttered popcorn</strong> — zookeepers confirm this.",
+"In parts of India, people wear <strong>backward masks</strong> to deter tiger ambush attacks.",
+"A tiger's night vision is about <strong>6 times better</strong> than a human's."
+],quizzes:[
+{s:["Tiger stripes are on their skin, not just fur.","Tigers love water and swim regularly.","Tigers hunt in packs like lions."],l:2,e:"Tigers are solitary hunters — they live and hunt alone."},
+{s:["A tiger's roar can stun nearby animals.","Tiger urine smells like buttered popcorn.","Tigers can see in complete darkness."],l:2,e:"Their night vision is excellent but they can't see in total darkness — no animal can."},
+{s:["Tigers are the largest wild cats on Earth.","People wear backward masks to deter tiger attacks.","Tigers are native to both Asia and Africa."],l:2,e:"Tigers are exclusively Asian — there are no wild tigers in Africa."}
+]},
+{name:"River Otter",latin:"Lontra canadensis",emoji:"🦦",color:"#5a8a7a",tag:"North America · Streamside",
+facts:[
+"They hold their breath for <strong>up to 8 minutes</strong>, closing ears and nostrils when diving.",
+"They <strong>slide on their bellies</strong> down muddy banks purely for fun — genuine play behavior.",
+"Their fur is the <strong>densest of any mammal</strong> — about 1 million hairs per square inch.",
+"They need to eat <strong>15–20% of body weight</strong> daily due to their high metabolism.",
+"They use <strong>communal latrines</strong> as scent bulletin boards for the local otter community.",
+"Otters are <strong>mustelids</strong> — related to weasels and badgers, not rodents."
+],quizzes:[
+{s:["Otter fur has about 1 million hairs per square inch.","Otters slide down hills for fun.","River otters are rodents related to beavers."],l:2,e:"They're mustelids (weasel family), not rodents!"},
+{s:["They hold their breath for 8 minutes.","They eat 15–20% of body weight daily.","River otters mate for life."],l:2,e:"They're not monogamous — males mate with multiple females."}
+]}
+];
+
+const RF=[
+{q:"A group of flamingos is called a flamboyance.",a:true,e:"🦩",x:"It really is! One of the best collective nouns."},
+{q:"Octopuses have three hearts and blue blood.",a:true,e:"🐙",x:"Two pump blood to gills, one to the body. Copper-based blood = blue."},
+{q:"Penguins can fly short distances when threatened.",a:false,e:"🐧",x:"Completely flightless — wings evolved into swimming flippers."},
+{q:"A shrimp's heart is located in its head.",a:true,e:"🦐",x:"Their cardiac system is in their cephalothorax (head region)."},
+{q:"Cows have best friends and get stressed when separated.",a:true,e:"🐄",x:"Studies confirm stress hormones spike when separated from preferred companions."},
+{q:"Goldfish have a 3-second memory.",a:false,e:"🐟",x:"Total myth! They remember things for months and can navigate mazes."},
+{q:"Sloths can hold their breath longer than dolphins.",a:true,e:"🦥",x:"Up to 40 minutes vs dolphins' ~10 by slowing their heart rate."},
+{q:"Dolphins sleep with one eye open.",a:true,e:"🐬",x:"They rest one brain hemisphere at a time, keeping one eye open."},
+{q:"Koalas have fingerprints nearly identical to humans'.",a:true,e:"🐨",x:"So similar they've reportedly confused forensic investigators."},
+{q:"Elephants are the only animals that can't jump.",a:false,e:"🐘",x:"Hippos, rhinos, and sloths can't jump either."},
+{q:"Butterflies taste with their feet.",a:true,e:"🦋",x:"Taste receptors on their feet identify plants just by landing."},
+{q:"A snail can sleep for three years.",a:true,e:"🐌",x:"In bad conditions, they enter estivation that can last years."},
+{q:"Hummingbirds can fly backwards.",a:true,e:"🐦",x:"The only birds with sustained backward flight."},
+{q:"Cats have fewer toes on back paws than front paws.",a:true,e:"🐱",x:"5 front, 4 back = 18 total toes."},
+{q:"A lion's mane jellyfish can be longer than a blue whale.",a:true,e:"🪼",x:"Tentacles trail 120+ feet vs blue whale's ~100 feet."},
+{q:"Wolves howl at the moon to communicate with spirits.",a:false,e:"🐺",x:"They howl to communicate with packmates. Heads tilt up so sound carries."},
+{q:"Sea otters hold hands while sleeping to stay together.",a:true,e:"🦦",x:"Called 'rafting' — they also wrap in kelp to anchor."},
+{q:"Chameleons change color to match their surroundings.",a:false,e:"🦎",x:"They change based on mood, temperature, and communication — not camouflage."},
+{q:"Honey never spoils — 3,000-year-old honey has been found edible.",a:true,e:"🐝",x:"Low moisture and acidic pH prevent bacterial growth."},
+{q:"Hippos produce pink milk.",a:false,e:"🦛",x:"Milk is white. They secrete reddish skin oil ('blood sweat') — that's where the myth comes from."},
+{q:"A woodpecker's tongue wraps around the back of its skull.",a:true,e:"🪶",x:"It extends behind the skull and over the top of the head as a shock absorber."},
+{q:"Starfish have eyes — one at the tip of each arm.",a:true,e:"⭐",x:"Simple eyespots that detect light and basic shapes."},
+{q:"Crocodiles can gallop on land like a horse.",a:true,e:"🐊",x:"Some species gallop up to 11 mph in short bursts!"},
+{q:"Bats are blind.",a:false,e:"🦇",x:"All bats can see — some have excellent vision. 'Blind as a bat' is wrong."},
+{q:"Wombat poop is cube-shaped.",a:true,e:"🐻",x:"Varying intestinal elasticity shapes it into cubes that stack neatly for marking."},
+{q:"Flamingos are naturally pink from birth.",a:false,e:"🦩",x:"Babies are gray/white. Pink comes from carotenoids in shrimp and algae."},
+{q:"A group of ravens is called an unkindness.",a:true,e:"🐦‍⬛",x:"One of the eeriest collective nouns — fitting for these spooky birds."},
+{q:"Horses can't vomit.",a:true,e:"🐴",x:"A strong valve and esophageal angle physically prevent it."},
+{q:"The mantis shrimp punches with the force of a bullet.",a:true,e:"🦐",x:"Over 50 mph, generating cavitation bubbles. They break aquarium glass."},
+{q:"Raccoons wash their food before eating it.",a:false,e:"🦝",x:"They dunk food in water to enhance tactile info through wet paws — not for cleanliness."},
+{q:"An ostrich's eye is bigger than its brain.",a:true,e:"🐦",x:"Each eye is about 2 inches across — larger than the brain. Vision is paramount."},
+{q:"Frogs drink water through their mouth.",a:false,e:"🐸",x:"They absorb water through a special patch of skin on their belly."},
+{q:"Crows can recognize and remember human faces.",a:true,e:"🐦‍⬛",x:"They remember faces for years and teach other crows to mob people who wronged them."},
+{q:"Dolphins have names for each other.",a:true,e:"🐬",x:"Each dolphin has a unique signature whistle — other dolphins use it to call them."},
+{q:"A cockroach can live for weeks without its head.",a:true,e:"🪳",x:"They breathe through spiracles on their body. They eventually die of dehydration."},
+{q:"Pigs can't look up at the sky.",a:false,e:"🐷",x:"They can look up — it's just difficult. The 'can't' version is an exaggeration that became myth."},
+{q:"Elephants are the only animals that can't jump.",a:false,e:"🐘",x:"Hippos, rhinos, and sloths also can't jump. Elephants just get all the press."},
+{q:"A group of porcupines is called a prickle.",a:true,e:"🦔",x:"Along with 'flamboyance' for flamingos and 'murder' for crows — English is fun."},
+{q:"Sharks have been around longer than trees.",a:true,e:"🦈",x:"Sharks evolved ~450 million years ago. Trees appeared ~350 million years ago."},
+{q:"Turtles can breathe through their butts.",a:true,e:"🐢",x:"Some species perform 'cloacal respiration' — absorbing oxygen through their rear end, especially during hibernation."},
+];
+
+let mode='browse',ci=0,bf=[],qr=[],rr=[],ans=[];
+function sh(a){const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;}
+function buildBrowse(){bf=[];A.forEach(a=>a.facts.forEach(f=>bf.push({...a,fact:f})));bf=sh(bf);}
+function buildQuiz(){qr=[];A.forEach(a=>a.quizzes.forEach(q=>qr.push({...a,quiz:q})));qr=sh(qr).slice(0,20);}
+function buildRF(){rr=sh(RF).slice(0,30);}
+function showModes(){document.getElementById('splash').classList.add('hidden');document.getElementById('modeSelect').classList.add('show');}
+function startMode(m){mode=m;ci=0;ans=[];if(m==='browse')buildBrowse();else if(m==='quiz')buildQuiz();else buildRF();document.getElementById('modeSelect').classList.add('hidden');document.getElementById('app').classList.add('show');document.getElementById('results').classList.remove('show');document.getElementById('modeLabel').textContent=m==='browse'?'🃏 Facts':m==='quiz'?'🧠 Quiz':'⚡ Rapid';render();}
+function goBack(){document.getElementById('app').classList.remove('show');document.getElementById('results').classList.remove('show');const ms=document.getElementById('modeSelect');ms.classList.remove('hidden');ms.classList.add('show');}
+function sbar(t){const sb=document.getElementById('scoreBar');sb.style.display='flex';sb.innerHTML=Array.from({length:t},(_,i)=>{let c='score-dot';if(i<ans.length)c+=ans[i]?' correct':' wrong';return`<div class="${c}"></div>`;}).join('');}
+function render(){
+const card=document.getElementById('card'),cnt=document.getElementById('counter'),nav=document.getElementById('bottomNav'),sb=document.getElementById('scoreBar'),hint=document.getElementById('swipeHint');
+card.style.animation='none';card.offsetHeight;card.style.animation='cardIn 0.45s cubic-bezier(0.34,1.56,0.64,1) both';
+if(mode==='browse'){
+const t=bf.length;cnt.textContent=`${ci+1} / ${t}`;sb.style.display='none';const it=bf[ci];
+card.innerHTML=`<div class="card-accent" style="background:${it.color}"></div><div class="card-num">${ci+1}/${t}</div><div class="card-animal-emoji">${it.emoji}</div><div class="card-animal-name">${it.name}</div><div class="card-latin">${it.latin}</div><div class="card-fact">${it.fact}</div><span class="card-tag" style="background:${it.color}22;color:${it.color}">${it.tag}</span>`;
+hint.textContent=ci<t-1?'swipe or tap next →':'🎉 seen them all!';
+nav.innerHTML=`${ci>0?'<button class="nav-btn secondary" onclick="prev()">← Back</button>':''}<button class="nav-btn primary" onclick="next()">${ci<t-1?'Next →':'Shuffle 🔄'}</button>`;
+}else if(mode==='quiz'){
+const t=qr.length;cnt.textContent=`${ci+1} / ${t}`;sbar(t);const it=qr[ci],q=it.quiz;
+card.innerHTML=`<div class="card-accent" style="background:${it.color}"></div><div class="card-animal-emoji">${it.emoji}</div><div class="card-animal-name">${it.name}</div><div class="card-latin">Which one is the lie?</div><div class="quiz-options">${q.s.map((s,i)=>`<button class="quiz-option" onclick="aQ(${i})" id="o${i}">${s}</button>`).join('')}</div><div class="quiz-reveal" id="rev" style="display:none"></div>`;
+hint.textContent='pick the lie!';nav.innerHTML='';
+}else{
+const t=rr.length;cnt.textContent=`${ci+1} / ${t}`;sbar(t);const it=rr[ci];
+card.innerHTML=`<div class="card-accent" style="background:var(--accent3)"></div><div class="card-animal-emoji">${it.e}</div><div class="card-animal-name" style="font-size:1.1rem">True or False?</div><div class="rf-statement">${it.q}</div><div class="rf-buttons"><button class="rf-btn true-btn" onclick="aR(true)" id="rT">✅ True</button><button class="rf-btn false-btn" onclick="aR(false)" id="rF">❌ False</button></div><div class="quiz-reveal" id="rev" style="display:none"></div>`;
+hint.textContent='trust your gut!';nav.innerHTML='';
+}}
+function aQ(p){const it=qr[ci],q=it.quiz,c=p===q.l;ans.push(c);document.querySelectorAll('.quiz-option').forEach((b,i)=>{b.onclick=null;b.style.cursor='default';if(i===q.l)b.classList.add('correct');if(i===p&&!c)b.classList.add('wrong');});const r=document.getElementById('rev');r.style.display='block';r.innerHTML=`${c?'✅ Nice catch!':'❌ That one was true!'}<br><br>${q.e}`;document.getElementById('swipeHint').textContent='';sbar(qr.length);document.getElementById('bottomNav').innerHTML=ci<qr.length-1?'<button class="nav-btn primary" onclick="next()">Next →</button>':'<button class="nav-btn primary" onclick="showRes()">Results 🎉</button>';}
+function aR(p){const it=rr[ci],c=p===it.a;ans.push(c);const tB=document.getElementById('rT'),fB=document.getElementById('rF');tB.onclick=null;fB.onclick=null;tB.style.cursor='default';fB.style.cursor='default';if(it.a){tB.classList.add(p?'picked-right':'correct');if(!p)fB.classList.add('picked-wrong');}else{fB.classList.add(!p?'picked-right':'correct');if(p)tB.classList.add('picked-wrong');}const r=document.getElementById('rev');r.style.display='block';r.innerHTML=`${c?'✅ Nailed it!':'❌ Nope!'} Answer: <strong>${it.a?'TRUE':'FALSE'}</strong><br><br>${it.x}`;document.getElementById('swipeHint').textContent='';sbar(rr.length);document.getElementById('bottomNav').innerHTML=ci<rr.length-1?'<button class="nav-btn primary" onclick="next()">Next →</button>':'<button class="nav-btn primary" onclick="showRes()">Results 🎉</button>';}
+function showRes(){document.getElementById('app').classList.remove('show');document.getElementById('results').classList.add('show');const c=ans.filter(Boolean).length,t=ans.length,p=Math.round(c/t*100);let em='🎉',su='You two are unstoppable!';if(p<30){em='😅';su='The animals stumped you!';}else if(p<50){em='🤔';su='Not bad — tricky questions!';}else if(p<70){em='😄';su='Solid — you know your stuff!';}else if(p<90){em='🔥';su='Impressive teamwork!';}else if(p<100){em='🏆';su='Nearly flawless!';}else{em='👑';su='Perfect score — secret zookeeper?';}document.getElementById('resultsEmoji').textContent=em;document.getElementById('resultsTitle').textContent=mode==='rapid'?'Rapid Fire Done!':'Quiz Complete!';document.getElementById('resultsScore').textContent=`${c} / ${t}`;document.getElementById('resultsSub').textContent=su;}
+function next(){if(mode==='browse'){ci++;if(ci>=bf.length){bf=sh(bf);ci=0;}}else ci++;render();}
+function prev(){if(ci>0){ci--;render();}}
+let tsx=0;
+document.addEventListener('touchstart',e=>{tsx=e.touches[0].clientX;},{passive:true});
+document.addEventListener('touchend',e=>{if(!document.getElementById('app').classList.contains('show'))return;if(mode!=='browse')return;const d=e.changedTouches[0].clientX-tsx;if(d<-50)next();else if(d>50)prev();},{passive:true});
+</script>
+</body>
+</html>
